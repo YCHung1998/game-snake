@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>貪吃蛇 Snake</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1>🐍 貪吃蛇 Snake</h1>
+<div class="sub">方向鍵／滑動控制蛇的方向，吃到食物會變長 · <a href="#" id="history-link">📜 歷史紀錄</a></div>
+
+<div id="toolbar">
+  <div class="score-box">
+    <div class="score-label">分數</div>
+    <div class="score-value" id="score">0</div>
+  </div>
+  <div class="score-box">
+    <div class="score-label">最高分</div>
+    <div class="score-value" id="best">0</div>
+  </div>
+  <button id="pause">暫停</button>
+  <button id="restart">重新開始</button>
+  <button id="sound-toggle" title="切換音效">🔊</button>
+</div>
+
+<div id="board-wrap">
+  <canvas id="board" width="400" height="400"></canvas>
+  <div id="overlay" class="hidden">
+    <div id="overlay-msg"></div>
+    <button id="overlay-restart">再玩一次</button>
+  </div>
+</div>
+
+<div id="history-modal" class="hidden">
+  <div id="history-panel">
+    <h2>歷史紀錄</h2>
+    <div id="history-list"></div>
+    <button id="history-close">關閉</button>
+  </div>
+</div>
+
+<script src="script.js" type="module"></script>
+</body>
+</html>
