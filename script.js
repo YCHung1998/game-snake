@@ -14,14 +14,40 @@ const historyLink = document.getElementById('history-link');
 const historyModal = document.getElementById('history-modal');
 const historyClose = document.getElementById('history-close');
 const historyList = document.getElementById('history-list');
+const headStyleSel = document.getElementById('head-style');
+const skinSel = document.getElementById('skin');
 
 const BEST_KEY = 'snake-best-score';
 const HISTORY_KEY = 'snake-history';
 const SOUND_KEY = 'snake-sound-on';
+const HEAD_STYLE_KEY = 'snake-head-style';
+const SKIN_KEY = 'snake-skin';
 
 const CELL = canvas.width / SIZE;
 const START_INTERVAL = 150; // ms
 const MIN_INTERVAL = 70;
+
+// ---------- 皮膚（固定配色組合） ----------
+const SKINS = {
+  forest: { head: '#8bd450', body: '#4caf50', tail: '#2e7031', food: '#e64a3c', eye: '#0d1a0b' },
+  ocean: { head: '#4fc3f7', body: '#0288d1', tail: '#01579b', food: '#ffca28', eye: '#00202b' },
+  sunset: { head: '#ffab73', body: '#e64a19', tail: '#8f2c0e', food: '#7e57c2', eye: '#2b0d00' },
+  galaxy: { head: '#ce93d8', body: '#8e24aa', tail: '#4a0072', food: '#ffee58', eye: '#1a0022' },
+};
+
+let headStyle = localStorage.getItem(HEAD_STYLE_KEY) || 'classic';
+let skinName = localStorage.getItem(SKIN_KEY) || 'forest';
+headStyleSel.value = headStyle;
+skinSel.value = skinName;
+
+headStyleSel.addEventListener('change', () => {
+  headStyle = headStyleSel.value;
+  localStorage.setItem(HEAD_STYLE_KEY, headStyle);
+});
+skinSel.addEventListener('change', () => {
+  skinName = skinSel.value;
+  localStorage.setItem(SKIN_KEY, skinName);
+});
 
 let state = createInitialState(SIZE);
 let best = Number(localStorage.getItem(BEST_KEY) || 0);
@@ -58,6 +84,7 @@ function beep({ freq = 440, duration = 0.09, type = 'sine', gain = 0.06, glideTo
 function sfxEat() { beep({ freq: 520, duration: 0.1, type: 'square', gain: 0.06, glideTo: 900 }); }
 function sfxGameOver() { beep({ freq: 300, duration: 0.45, type: 'sawtooth', gain: 0.07, glideTo: 60 }); }
 function sfxTurn() { beep({ freq: 180, duration: 0.03, type: 'triangle', gain: 0.015 }); }
+function sfxWallSpawn() { beep({ freq: 200, duration: 0.2, type: 'square', gain: 0.05, glideTo: 140 }); }
 
 soundBtn.addEventListener('click', () => {
   soundOn = !soundOn;
@@ -77,39 +104,149 @@ function drawGrid() {
 
 function drawFood(food) {
   if (!food) return;
+  const skin = SKINS[skinName];
   const cx = food.x * CELL + CELL / 2;
   const cy = food.y * CELL + CELL / 2;
   const pulse = 1 + Math.sin(performance.now() / 180) * 0.08;
-  ctx.fillStyle = '#e64a3c';
+  ctx.fillStyle = skin.food;
   ctx.beginPath();
   ctx.arc(cx, cy, (CELL / 2 - 2) * pulse, 0, Math.PI * 2);
   ctx.fill();
 }
 
-function drawSnake(snake) {
-  snake.forEach((seg, i) => {
-    const isHead = i === 0;
-    ctx.fillStyle = isHead ? '#8bd450' : '#4caf50';
-    const pad = isHead ? 1 : 2;
+function drawObstacles(obstacles) {
+  obstacles.forEach((o) => {
+    const x = o.x * CELL, y = o.y * CELL;
+    ctx.fillStyle = '#5a5a5a';
+    ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
+    ctx.strokeStyle = '#2e2e2e';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, CELL - 2, CELL - 2);
+    // 簡單磚紋
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    const r = 5;
-    const x = seg.x * CELL + pad, y = seg.y * CELL + pad, w = CELL - pad * 2, h = CELL - pad * 2;
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
+    ctx.moveTo(x + 1, y + CELL / 2);
+    ctx.lineTo(x + CELL - 1, y + CELL / 2);
+    ctx.stroke();
+  });
+}
+
+function roundedRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawHead(seg, dir, skin) {
+  const x = seg.x * CELL, y = seg.y * CELL;
+  const cx = x + CELL / 2, cy = y + CELL / 2;
+  ctx.fillStyle = skin.head;
+
+  if (headStyle === 'round') {
+    ctx.beginPath();
+    ctx.arc(cx, cy, CELL / 2 - 1, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (headStyle === 'fierce') {
+    // 六角形/鑽石造型，較尖銳
+    ctx.beginPath();
+    ctx.moveTo(cx, y + 1);
+    ctx.lineTo(x + CELL - 1, cy - CELL * 0.15);
+    ctx.lineTo(x + CELL - 1, cy + CELL * 0.15);
+    ctx.lineTo(cx, y + CELL - 1);
+    ctx.lineTo(x + 1, cy + CELL * 0.15);
+    ctx.lineTo(x + 1, cy - CELL * 0.15);
     ctx.closePath();
     ctx.fill();
-    if (isHead) {
-      ctx.fillStyle = '#0d1a0b';
-      const eyeR = CELL * 0.08;
-      const ex1 = seg.x * CELL + CELL * 0.32, ex2 = seg.x * CELL + CELL * 0.68;
-      const ey = seg.y * CELL + CELL * 0.35;
-      ctx.beginPath(); ctx.arc(ex1, ey, eyeR, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(ex2, ey, eyeR, 0, Math.PI * 2); ctx.fill();
+  } else if (headStyle === 'cyber') {
+    roundedRect(x + 1, y + 1, CELL - 2, CELL - 2, 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.fillRect(x + CELL * 0.15, y + CELL * 0.4, CELL * 0.7, CELL * 0.14);
+  } else {
+    roundedRect(x + 1, y + 1, CELL - 2, CELL - 2, 5);
+    ctx.fill();
+  }
+
+  if (headStyle !== 'cyber') {
+    ctx.fillStyle = skin.eye;
+    const eyeR = CELL * 0.09;
+    let e1, e2;
+    if (dir === 'left' || dir === 'right') {
+      const dx = dir === 'right' ? CELL * 0.22 : -CELL * 0.22;
+      e1 = { x: cx + dx, y: cy - CELL * 0.18 };
+      e2 = { x: cx + dx, y: cy + CELL * 0.18 };
+    } else {
+      const dy = dir === 'down' ? CELL * 0.22 : -CELL * 0.22;
+      e1 = { x: cx - CELL * 0.18, y: cy + dy };
+      e2 = { x: cx + CELL * 0.18, y: cy + dy };
     }
-  });
+    ctx.beginPath(); ctx.arc(e1.x, e1.y, eyeR, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(e2.x, e2.y, eyeR, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// 身軀由頭到尾漸漸變細；最後一節畫成尖尖的尾巴
+function drawBody(snake, skin) {
+  const len = snake.length;
+  for (let i = 1; i < len; i++) {
+    const seg = snake[i];
+    const isTail = i === len - 1;
+    const t = (i - 1) / Math.max(1, len - 2); // 0(緊接頭部) ~ 1(尾巴)
+    const widthFactor = Math.max(0.32, 1 - t * 0.68);
+    const size = CELL * widthFactor;
+    const cx = seg.x * CELL + CELL / 2, cy = seg.y * CELL + CELL / 2;
+    const colorMix = t; // 越靠近尾巴顏色越深
+    ctx.fillStyle = mixColor(skin.body, skin.tail, colorMix);
+
+    if (isTail) {
+      // 尾巴：畫成朝向前一節反方向的三角形，視覺上像收尖
+      const prev = snake[i - 1];
+      let dx = seg.x - prev.x, dy = seg.y - prev.y;
+      // 邊界穿透時位移會突然變成一整個棋盤寬，換算成方向 -1/0/1
+      if (dx > 1) dx = -1; else if (dx < -1) dx = 1;
+      if (dy > 1) dy = -1; else if (dy < -1) dy = 1;
+      const tipX = cx + dx * CELL * 0.45;
+      const tipY = cy + dy * CELL * 0.45;
+      const perpX = -dy, perpY = dx;
+      const half = size / 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - perpX * half, cy - perpY * half);
+      ctx.lineTo(cx + perpX * half, cy + perpY * half);
+      ctx.lineTo(tipX, tipY);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      roundedRect(cx - size / 2, cy - size / 2, size, size, size * 0.35);
+      ctx.fill();
+    }
+  }
+}
+
+function mixColor(c1, c2, t) {
+  const a = hexToRgb(c1), b = hexToRgb(c2);
+  const r = Math.round(a.r + (b.r - a.r) * t);
+  const g = Math.round(a.g + (b.g - a.g) * t);
+  const bl = Math.round(a.b + (b.b - a.b) * t);
+  return `rgb(${r},${g},${bl})`;
+}
+function hexToRgb(hex) {
+  const v = hex.replace('#', '');
+  return {
+    r: parseInt(v.substring(0, 2), 16),
+    g: parseInt(v.substring(2, 4), 16),
+    b: parseInt(v.substring(4, 6), 16),
+  };
+}
+
+function drawSnake(snake) {
+  const skin = SKINS[skinName];
+  drawBody(snake, skin);
+  drawHead(snake[0], state.dir, skin);
 }
 
 function drawParticles() {
@@ -129,6 +266,7 @@ function drawParticles() {
 function render() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   drawGrid();
+  drawObstacles(state.obstacles || []);
   drawFood(state.food);
   drawSnake(state.snake);
   drawParticles();
@@ -141,11 +279,13 @@ function loop(ts) {
     if (ts - lastTick >= interval) {
       lastTick = ts;
       const prevHead = state.snake[0];
+      const prevObstacleCount = (state.obstacles || []).length;
       state = tick(state);
       if (state.ate) {
         sfxEat();
         particles.push({ x: prevHead.x, y: prevHead.y, start: ts, duration: 260 });
         interval = Math.max(MIN_INTERVAL, START_INTERVAL - state.score * 3);
+        if ((state.obstacles || []).length > prevObstacleCount) sfxWallSpawn();
       }
       if (state.over) {
         updateBest();

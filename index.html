@@ -8,7 +8,7 @@
 </head>
 <body>
 <h1>🐍 貪吃蛇 Snake</h1>
-<div class="sub">方向鍵／滑動控制蛇的方向，吃到食物會變長 · <a href="#" id="history-link">📜 歷史紀錄</a></div>
+<div class="sub">方向鍵／滑動控制蛇的方向，邊界可穿透，吃越多分數牆壁越多 · <a href="#" id="history-link">📜 歷史紀錄</a></div>
 
 <div id="toolbar">
   <div class="score-box">
@@ -22,6 +22,25 @@
   <button id="pause">暫停</button>
   <button id="restart">重新開始</button>
   <button id="sound-toggle" title="切換音效">🔊</button>
+</div>
+
+<div id="customize-bar">
+  <label>頭型
+    <select id="head-style">
+      <option value="classic">經典</option>
+      <option value="round">圓潤</option>
+      <option value="fierce">兇猛</option>
+      <option value="cyber">機械</option>
+    </select>
+  </label>
+  <label>皮膚
+    <select id="skin">
+      <option value="forest">森林綠</option>
+      <option value="ocean">海洋藍</option>
+      <option value="sunset">夕陽橘</option>
+      <option value="galaxy">星河紫</option>
+    </select>
+  </label>
 </div>
 
 <div id="board-wrap">
